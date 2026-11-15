@@ -1,5 +1,6 @@
 import { Router } from "express";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
+import { requireAuth } from "../auth/requireAuth.js";
 import { pool } from "../db/pool.js";
 import { boundedText, positiveId } from "../validation.js";
 
@@ -44,7 +45,7 @@ postRouter.get("/:id", async (req, res) => {
   res.json({ ...rows[0], attachments });
 });
 
-postRouter.post("/", async (req, res) => {
+postRouter.post("/", requireAuth, async (req, res) => {
   const { title, content, userId } = req.body ?? {};
   if (!boundedText(title, 100)) {
     return res.status(400).json({ message: "title must be a string of 1 to 100 characters" });
@@ -53,7 +54,7 @@ postRouter.post("/", async (req, res) => {
     return res.status(400).json({ message: "content must be a string of 1 to 5000 characters" });
   }
 
-  const authorId = userId === undefined ? (req.session.user?.id ?? 1) : positiveId(userId);
+  const authorId = userId === undefined ? (req.session.user!.id) : positiveId(userId);
   if (authorId === undefined) return res.status(400).json({ message: "userId must be a positive integer" });
 
   const [result] = await pool.execute<ResultSetHeader>(
@@ -63,7 +64,7 @@ postRouter.post("/", async (req, res) => {
   res.json({ message: "created", id: result.insertId });
 });
 
-postRouter.put("/:id", async (req, res) => {
+postRouter.put("/:id", requireAuth, async (req, res) => {
   const id = positiveId(req.params.id);
   if (id === undefined) return res.status(400).json({ message: "id must be a positive integer" });
 
@@ -78,7 +79,7 @@ postRouter.put("/:id", async (req, res) => {
   res.json({ message: "updated" });
 });
 
-postRouter.delete("/:id", async (req, res) => {
+postRouter.delete("/:id", requireAuth, async (req, res) => {
   const id = positiveId(req.params.id);
   if (id === undefined) return res.status(400).json({ message: "id must be a positive integer" });
 

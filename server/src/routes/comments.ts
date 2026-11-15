@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireAuth } from "../auth/requireAuth.js";
 import { pool } from "../db/pool.js";
 import { boundedText, positiveId } from "../validation.js";
 
@@ -18,7 +19,7 @@ commentRouter.get("/", async (req, res) => {
   res.json(rows);
 });
 
-commentRouter.post("/", async (req, res) => {
+commentRouter.post("/", requireAuth, async (req, res) => {
   const postId = positiveId((req.params as Record<string, string>).postId);
   if (postId === undefined) return res.status(400).json({ message: "postId must be a positive integer" });
 
@@ -28,12 +29,12 @@ commentRouter.post("/", async (req, res) => {
   }
   await pool.execute(
     "INSERT INTO comments(post_id, user_id, content) VALUES (?, ?, ?)",
-    [postId, req.session.user?.id ?? 1, content]
+    [postId, req.session.user!.id, content]
   );
   res.json({ message: "created" });
 });
 
-commentRouter.delete("/:commentId", async (req, res) => {
+commentRouter.delete("/:commentId", requireAuth, async (req, res) => {
   const params = req.params as Record<string, string>;
   const postId = positiveId(params.postId);
   const commentId = positiveId(params.commentId);

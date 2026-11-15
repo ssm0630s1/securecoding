@@ -5,6 +5,7 @@ const { join } = require("node:path");
 const { once } = require("node:events");
 const { test } = require("node:test");
 const express = require("express");
+const bcrypt = require("bcrypt");
 const { pool } = require("../dist/db/pool.js");
 
 test("week 10: route validation and SQL value separation", async (t) => {
@@ -12,12 +13,13 @@ test("week 10: route validation and SQL value separation", async (t) => {
   const sandbox = await mkdtemp(join(tmpdir(), "secure-board-test-"));
   process.chdir(sandbox);
 
+  const passwordHash = await bcrypt.hash("test-password", 4);
   const queries = [];
   const execute = pool.execute;
   pool.execute = async (sql, values) => {
     queries.push({ sql, values });
     if (sql.startsWith("INSERT INTO posts")) return [{ insertId: 12 }];
-    if (sql.includes("FROM users WHERE")) return [[{ id: 1, email: values[0], name: "학생", role: "USER" }]];
+    if (sql.includes("FROM users WHERE")) return [[{ id: 1, email: values[0], name: "학생", role: "USER", password_hash: passwordHash }]];
     if (sql.includes("WHERE p.id=")) return [[{ id: values[0], title: "테스트" }]];
     return [[]];
   };
@@ -25,7 +27,7 @@ test("week 10: route validation and SQL value separation", async (t) => {
   const app = express();
   app.use(express.json());
   app.use((req, res, next) => {
-    req.session = {};
+    req.session = { user: { id: 1, email: "test@example.test", name: "학생", role: "USER" } };
     next();
   });
   app.use("/api/posts/:postId/comments", require("../dist/routes/comments.js").commentRouter);
@@ -118,7 +120,8 @@ test("week 10: route validation and SQL value separation", async (t) => {
     assert.match(queries.at(-1).sql, /VALUES \(\?, \?, \?,/);
     await rejectInput("POST", "/auth/login", { ...account, email: {} });
     assert.equal((await ok("POST", "/auth/login", account)).email, account.email);
-    assert.match(queries.at(-1).sql, /email=\? AND password_hash=\?/);
+    assert.match(queries.at(-1).sql, /WHERE email=\?/);
+    assert.deepEqual(queries.at(-1).values, [account.email]);
 
     await rejectInput("GET", "/admin/users?role=USER&role=USER");
     await rejectInput("POST", "/admin/users/0/role", { role: "USER" });

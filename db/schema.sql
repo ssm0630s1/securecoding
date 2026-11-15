@@ -46,9 +46,9 @@ CREATE TABLE attachments (
 
 INSERT INTO users(email,password_hash,name,role)
 VALUES
-('admin@school.test', MD5('admin1234'), '관리자', 'ADMIN'),
-('student1@school.test', MD5('student1234'), '학생1', 'USER'),
-('student2@school.test', MD5('student1234'), '학생2', 'USER');
+('admin@school.test', '$2b$12$h36fMqpBr92/nt9lni9o7OojYNxikYJGc9GYEg5b.qdKPAHE7mN06', '관리자', 'ADMIN'),
+('student1@school.test', '$2b$12$kR45enjxRZpLpn4b6HU4ue2So8dpUsLYTYyl4cWutHFCXJd66xgW2', '학생1', 'USER'),
+('student2@school.test', '$2b$12$cxCOOtmuEVeGCBlAWK.xXOWJL93Ad1FPR3xeVbj.DN0h1X7rvmP1a', '학생2', 'USER');
 
 INSERT INTO posts(user_id,title,content)
 VALUES

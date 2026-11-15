@@ -2,6 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import path from "node:path";
 import fs from "node:fs";
+import { requireAuth } from "../auth/requireAuth.js";
 import { pool } from "../db/pool.js";
 
 import { positiveId } from "../validation.js";
@@ -25,8 +26,7 @@ const upload = multer({
   })
 });
 
-fileRouter.post("/upload", upload.single("file"), async (req, res) => {
-  const user = req.session.user;
+fileRouter.post("/upload", requireAuth, upload.single("file"), async (req, res) => {
   const file = req.file;
   if (!file) return res.status(400).json({message: "no file"});
 
@@ -37,7 +37,7 @@ fileRouter.post("/upload", upload.single("file"), async (req, res) => {
   }
   await pool.execute(
     "INSERT INTO attachments(post_id, user_id, original_name, stored_name, mime_type, size) VALUES (?, ?, ?, ?, ?, ?)",
-    [postId, user?.id ?? 1, file.originalname, file.filename, file.mimetype, file.size]
+    [postId, req.session.user!.id, file.originalname, file.filename, file.mimetype, file.size]
   );
   res.json({
     message: "uploaded",
