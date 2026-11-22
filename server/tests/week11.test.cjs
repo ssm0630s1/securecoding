@@ -34,6 +34,8 @@ test("week 11: account, login and authentication requirements", async (t) => {
     }
     if (sql.startsWith("INSERT INTO posts")) return [{ insertId: 12 }];
     if (sql.includes("WHERE p.id=")) return [[{ id: values[0], title: "테스트" }]];
+    if (sql.startsWith("SELECT user_id FROM posts WHERE id=")) return [[{ user_id: 2 }]];
+    if (sql.startsWith("SELECT user_id FROM comments WHERE id=")) return [[{ user_id: 2 }]];
     return [[]];
   };
 

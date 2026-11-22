@@ -21,13 +21,15 @@ test("week 10: route validation and SQL value separation", async (t) => {
     if (sql.startsWith("INSERT INTO posts")) return [{ insertId: 12 }];
     if (sql.includes("FROM users WHERE")) return [[{ id: 1, email: values[0], name: "학생", role: "USER", password_hash: passwordHash }]];
     if (sql.includes("WHERE p.id=")) return [[{ id: values[0], title: "테스트" }]];
+    if (sql.startsWith("SELECT user_id FROM posts WHERE id=")) return [[{ user_id: 1 }]];
+    if (sql.startsWith("SELECT user_id FROM comments WHERE id=")) return [[{ user_id: 1 }]];
     return [[]];
   };
 
   const app = express();
   app.use(express.json());
   app.use((req, res, next) => {
-    req.session = { user: { id: 1, email: "test@example.test", name: "학생", role: "USER" } };
+    req.session = { user: { id: 1, email: "test@example.test", name: "학생", role: "ADMIN" } };
     next();
   });
   app.use("/api/posts/:postId/comments", require("../dist/routes/comments.js").commentRouter);
@@ -123,7 +125,9 @@ test("week 10: route validation and SQL value separation", async (t) => {
     assert.match(queries.at(-1).sql, /WHERE email=\?/);
     assert.deepEqual(queries.at(-1).values, [account.email]);
 
-    await rejectInput("GET", "/admin/users?role=USER&role=USER");
+    // R12: URL role no longer controls authorization; session ADMIN may view users.
+    await ok("GET", "/admin/users?role=USER&role=USER");
+    assert.match(queries.at(-1).sql, /SELECT id, email, name, role FROM users/);
     await rejectInput("POST", "/admin/users/0/role", { role: "USER" });
     await rejectInput("POST", "/admin/users/1/role", { role: [] });
     await ok("POST", "/admin/users/1/role", { role: "USER" });

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { RowDataPacket } from "mysql2";
 import { requireAuth } from "../auth/requireAuth.js";
 import { pool } from "../db/pool.js";
 import { boundedText, positiveId } from "../validation.js";
@@ -42,6 +43,16 @@ commentRouter.delete("/:commentId", requireAuth, async (req, res) => {
     return res.status(400).json({ message: "postId and commentId must be positive integers" });
   }
 
-  await pool.execute("DELETE FROM comments WHERE id=?", [commentId]);
+  // Check both the comment owner and parent post; do not trust the URL alone.
+  const [owners] = await pool.execute<RowDataPacket[]>(
+    "SELECT user_id FROM comments WHERE id=? AND post_id=?",
+    [commentId, postId]
+  );
+  if (owners.length === 0) return res.status(404).json({ message: "not found" });
+  const me = req.session.user!;
+  if (owners[0].user_id !== me.id && me.role !== "ADMIN") {
+    return res.status(403).json({ message: "forbidden" });
+  }
+  await pool.execute("DELETE FROM comments WHERE id=? AND post_id=?", [commentId, postId]);
   res.json({ message: "deleted" });
 });

@@ -46,7 +46,7 @@ postRouter.get("/:id", async (req, res) => {
 });
 
 postRouter.post("/", requireAuth, async (req, res) => {
-  const { title, content, userId } = req.body ?? {};
+  const { title, content } = req.body ?? {};
   if (!boundedText(title, 100)) {
     return res.status(400).json({ message: "title must be a string of 1 to 100 characters" });
   }
@@ -54,12 +54,10 @@ postRouter.post("/", requireAuth, async (req, res) => {
     return res.status(400).json({ message: "content must be a string of 1 to 5000 characters" });
   }
 
-  const authorId = userId === undefined ? (req.session.user!.id) : positiveId(userId);
-  if (authorId === undefined) return res.status(400).json({ message: "userId must be a positive integer" });
-
+  // R12-2: the author is always the authenticated session user. Ignore body.userId.
   const [result] = await pool.execute<ResultSetHeader>(
     "INSERT INTO posts(user_id, title, content) VALUES (?, ?, ?)",
-    [authorId, title, content]
+    [req.session.user!.id, title, content]
   );
   res.json({ message: "created", id: result.insertId });
 });
@@ -75,6 +73,15 @@ postRouter.put("/:id", requireAuth, async (req, res) => {
   if (!boundedText(content, 5000)) {
     return res.status(400).json({ message: "content must be a string of 1 to 5000 characters" });
   }
+  // R12-1: verify the owner before changing an existing post.
+  const [owners] = await pool.execute<RowDataPacket[]>(
+    "SELECT user_id FROM posts WHERE id=?", [id]
+  );
+  if (owners.length === 0) return res.status(404).json({ message: "not found" });
+  const me = req.session.user!;
+  if (owners[0].user_id !== me.id && me.role !== "ADMIN") {
+    return res.status(403).json({ message: "forbidden" });
+  }
   await pool.execute("UPDATE posts SET title=?, content=? WHERE id=?", [title, content, id]);
   res.json({ message: "updated" });
 });
@@ -83,6 +90,14 @@ postRouter.delete("/:id", requireAuth, async (req, res) => {
   const id = positiveId(req.params.id);
   if (id === undefined) return res.status(400).json({ message: "id must be a positive integer" });
 
+  const [owners] = await pool.execute<RowDataPacket[]>(
+    "SELECT user_id FROM posts WHERE id=?", [id]
+  );
+  if (owners.length === 0) return res.status(404).json({ message: "not found" });
+  const me = req.session.user!;
+  if (owners[0].user_id !== me.id && me.role !== "ADMIN") {
+    return res.status(403).json({ message: "forbidden" });
+  }
   await pool.execute("DELETE FROM posts WHERE id=?", [id]);
   res.json({ message: "deleted" });
 });

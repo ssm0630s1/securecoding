@@ -1,30 +1,27 @@
 import { Router } from "express";
+import { requireAdmin } from "../auth/requireAdmin.js";
 import { pool } from "../db/pool.js";
-
 import { positiveId } from "../validation.js";
 
 export const adminRouter = Router();
 
-adminRouter.get("/users", async (req, res) => {
-  const role = req.query.role;
-  if (role !== undefined && typeof role !== "string") {
-    return res.status(400).json({ message: "role must be a string" });
-  }
-  if (role === "ADMIN") {
-    const [rows] = await pool.query("SELECT id,email,name,role,password_hash FROM users");
-    return res.json(rows);
-  }
-  res.status(403).json({message:"admin only"});
+// R12-3/4/6: server-side session authorization protects every admin route.
+// A role string in the query or request body is NEVER evidence of admin access.
+adminRouter.use(requireAdmin);
+
+adminRouter.get("/users", async (_req, res) => {
+  // R12-5: do not select or serialize password_hash.
+  const [rows] = await pool.execute("SELECT id, email, name, role FROM users");
+  return res.json(rows);
 });
 
 adminRouter.post("/users/:id/role", async (req, res) => {
   const id = positiveId(req.params.id);
   if (id === undefined) return res.status(400).json({ message: "id must be a positive integer" });
-
   const { role } = req.body ?? {};
   if (role !== "USER" && role !== "ADMIN") {
     return res.status(400).json({ message: "role must be USER or ADMIN" });
   }
   await pool.execute("UPDATE users SET role=? WHERE id=?", [role, id]);
-  res.json({message:"role changed"});
+  return res.json({ message: "role changed" });
 });
