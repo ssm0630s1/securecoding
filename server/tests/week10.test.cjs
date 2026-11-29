@@ -29,7 +29,13 @@ test("week 10: route validation and SQL value separation", async (t) => {
   const app = express();
   app.use(express.json());
   app.use((req, res, next) => {
-    req.session = { user: { id: 1, email: "test@example.test", name: "학생", role: "ADMIN" } };
+    // Preserve the test-only session mock while supporting R13-1 session regeneration.
+    req.session = {
+      user: { id: 1, email: "test@example.test", name: "학생", role: "ADMIN" },
+      regenerate(done) { this.user = undefined; done(); },
+      save(done) { done(); },
+      destroy(done) { this.user = undefined; done(); }
+    };
     next();
   });
   app.use("/api/posts/:postId/comments", require("../dist/routes/comments.js").commentRouter);

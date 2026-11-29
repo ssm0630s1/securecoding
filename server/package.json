@@ -7,7 +7,8 @@
     "build": "tsc",
     "db:reset": "tsx scripts/db-reset.ts",
     "db:upgrade:week11": "tsx scripts/db-upgrade-week11.ts",
-    "test:week11": "npm run build && node --test tests/week11.test.cjs"
+    "test:week11": "npm run build && node --test tests/week11.test.cjs",
+    "test:week13": "npm run build && node --test tests/week10.test.cjs tests/week11.test.cjs tests/week12.test.cjs tests/week13.test.cjs"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

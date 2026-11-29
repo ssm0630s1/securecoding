@@ -28,9 +28,13 @@ export default function App() {
   }, []);
 
   async function logout() {
-    await api("/api/auth/logout", "POST");
-    setMe(null);
-    setPage({name: "list"});
+    try {
+      await api("/api/auth/logout", "POST");
+    } finally {
+      // Also clear stale local display state if the server session expired.
+      setMe(null);
+      setPage({name: "list"});
+    }
   }
 
   return (

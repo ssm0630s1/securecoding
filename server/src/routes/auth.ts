@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { getOrCreateCsrfToken } from "../security/csrf.js";
+import { requireAuth } from "../auth/requireAuth.js";
 import type { RowDataPacket } from "mysql2";
 import { clearLoginFailures, inLoginOrder, lockSecondsRemaining, recordLoginFailure } from "../auth/loginAttempts.js";
 import { hashPassword, verifyPassword } from "../auth/password.js";
@@ -18,6 +20,16 @@ const LOGIN_ERROR = { message: "이메일 또는 비밀번호가 올바르지 �
 const DUMMY_HASH = "$2b$12$/ntHks3T/xLrGTwc8Twnf.yKszq2aA4.Uocd2l16FxxtZZcHnKhsG";
 
 export const authRouter = Router();
+
+// A GET endpoint intentionally creates an anonymous session when needed.
+// The token is returned in JSON, NOT in a cookie, and never cached.
+authRouter.get("/csrf", (req, res, next) => {
+  const token = getOrCreateCsrfToken(req);
+  req.session.save(err => {
+    if (err) return next(err);
+    res.set("Cache-Control", "no-store").json({ csrfToken: token });
+  });
+});
 
 authRouter.post("/register", async (req, res) => {
   const { email, password, name } = req.body ?? {};
@@ -39,7 +51,7 @@ authRouter.post("/register", async (req, res) => {
   res.json({ message: "registered" });
 });
 
-authRouter.post("/login", async (req, res) => {
+authRouter.post("/login", async (req, res, next) => {
   const { email, password } = req.body ?? {};
   if (typeof email !== "string" || typeof password !== "string") {
     return res.status(400).json({ message: "email and password must be strings" });
@@ -70,9 +82,19 @@ authRouter.post("/login", async (req, res) => {
 
     clearLoginFailures(key);
     const safeUser = { id: user.id, email: user.email, name: user.name, role: user.role };
-    req.session.user = safeUser;
-    res.cookie("lastLoginUser", JSON.stringify(safeUser), { httpOnly: false });
-    return res.json(safeUser);
+    // Replace the pre-login session so its old ID and CSRF token cannot be reused.
+    return new Promise<void>(resolve => {
+      req.session.regenerate(err => {
+        if (err) { next(err); return resolve(); }
+        req.session.user = safeUser;
+        req.session.save(saveErr => {
+          if (saveErr) { next(saveErr); return resolve(); }
+          res.clearCookie("lastLoginUser", { path: "/" });
+          res.json(safeUser);
+          resolve();
+        });
+      });
+    });
   });
 });
 
@@ -83,6 +105,11 @@ authRouter.get("/me", (req, res) => {
   return res.json(req.session.user);
 });
 
-authRouter.post("/logout", (req, res) => {
-  req.session.destroy(() => res.json({ message: "logout" }));
+authRouter.post("/logout", requireAuth, (req, res, next) => {
+  req.session.destroy(err => {
+    if (err) return next(err);
+    res.clearCookie("connect.sid", { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
+    res.clearCookie("lastLoginUser", { path: "/" });
+    return res.json({ message: "logout" });
+  });
 });
