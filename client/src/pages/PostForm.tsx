@@ -49,7 +49,8 @@ export default function PostForm({id, go}: {id?: number; go: Go}) {
         <p className="hint">&lt;b&gt;굵게&lt;/b&gt; 같은 HTML 태그를 쓸 수 있습니다.</p>
 
         <label htmlFor="file">첨부파일</label>
-        <input id="file" type="file" onChange={e => setFile(e.target.files?.[0] ?? null)} />
+        <input id="file" type="file" accept=".jpg,.jpeg,.png,.gif,.pdf,.txt" onChange={e => setFile(e.target.files?.[0] ?? null)} />
+        <p className="hint">허용: JPG, JPEG, PNG, GIF, PDF, TXT · 최대 5MB (서버에서도 검사)</p>
 
         {error && <p className="error">{error}</p>}
         <div className="actions">

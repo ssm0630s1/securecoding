@@ -21,12 +21,12 @@
 준비물: Node.js 20 이상, MySQL 8
 
 1. **서버 설정 파일 만들기**
-   `server/.env.example`을 복사해서 `server/.env`를 만들고, 내 MySQL 비밀번호와 포트에 맞게 고칩니다.
+   `server/.env.example`을 복사해서 `server/.env`를 만들고, 내 MySQL 비밀번호·포트와 `SESSION_SECRET`(안전한 무작위 문자열)을 설정합니다. `.env`는 Git에 올리지 않습니다.
 2. **서버 준비**
    ```bash
    cd server
    npm install
-   npm run db:reset    # DB를 만들고 예시 데이터를 넣습니다
+   npm run db:reset    # 최초 설치할 때만! 기존 게시글/사용자가 모두 삭제됩니다
    npm run dev         # http://localhost:3001 에서 서버가 켜집니다
    ```
 3. **화면 준비** (새 터미널 창에서)
@@ -37,7 +37,7 @@
    ```
 4. 브라우저에 게시판 목록이 보이면 성공입니다.
 
-데이터가 엉망이 되면 언제든 `server` 폴더에서 `npm run db:reset`을 실행하세요. 처음 상태로 돌아갑니다.
+**주의:** `npm run db:reset`은 기존 게시글과 회원 데이터를 모두 삭제합니다. 10~14주차 패치 적용이나 테스트를 위해 실행하지 마세요.
 
 ## 기본 계정
 
@@ -55,7 +55,8 @@
 
 ```
 server/src/
-  index.ts            서버 시작, 세션·쿠키 설정, 오류 처리
+  index.ts            서버 시작
+  app.ts              세션·쿠키·CSRF·공통 오류 처리
   db/pool.ts          데이터베이스 연결
   routes/auth.ts      회원가입, 로그인, 로그아웃, 내 정보
   routes/posts.ts     글 목록·검색·보기·쓰기·수정·삭제
@@ -110,3 +111,26 @@ AI가 전부 고쳐 준 코드는 어차피 점수가 되지 않습니다.
 - 매주 Git tag, Pull Request, 보고서로 **그 주에 한 작업**을 평가합니다.
 - 채점 테스트는 보안과 함께 **정상 기능**도 확인합니다. AI가 기능까지 막아 버리면 점수를 잃습니다.
 - Code Defense에서 설명하지 못한 수정은 절반만 인정합니다.
+
+
+## 14주차 최종 점검 (R14-1~R14-8)
+
+기존 13주차 프로젝트 최상위 폴더에서 변경 파일만 덮어씁니다. 기존 `server/.env`와
+MySQL 데이터는 유지하고, `server/uploads/`의 기존 파일도 보존합니다.
+
+```powershell
+cd server
+npm ci
+npm run test:week14  # 10~14주차 전체 자동 테스트
+npm run dev
+```
+
+새 터미널에서 `cd client; npm ci; npm run build; npm run dev`.
+
+- 업로드: 최대 5MiB, `.jpg/.jpeg/.png/.gif/.pdf/.txt`만 허용, 저장 이름은 서버가 생성
+- 다운로드: 기존 `/api/files/download?name=...` API 유지, 로그인 필요, DB 등록+공개 게시글 존재 확인, 안전한 저장소 경로만 허용, `Content-Disposition: attachment`
+- 다운로드가 다른 학생 계정에서도 되는 이유: **이 프로젝트의 게시글은 모두 공개**이며 비공개 기능이 없습니다. 로그아웃 상태만 401로 차단합니다.
+- 13주차 `X-CSRF-Token` 전송/검사는 파일 업로드 POST에도 그대로 적용됩니다.
+- [14주차 적용·테스트 기록](docs/WEEK14.md) / [전체 시큐어코딩 보고서 초안](docs/SECURE_CODING_REPORT.md)
+
+**최종 GitHub 제출:** 교수 자료 기준 2026-12-06(일) 23:59. 15주차에는 보안 원리와 테스트 결과를 직접 설명해야 합니다.
